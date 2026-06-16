@@ -11,6 +11,7 @@ import {
   FiTrash2,
   FiX,
 } from "react-icons/fi";
+import scrollToMessage from "../utils/scrollToMessage";
 
 const reactionOptions = ["❤️", "👍", "😂", "😮", "😢", "🙏"];
 
@@ -66,21 +67,7 @@ export default function MessageBubble({
 
   const scrollToRepliedMessage = () => {
     if (!m.replyTo?._id) return;
-
-    const targetMessage = document.getElementById(`message-${m.replyTo._id}`);
-
-    if (targetMessage) {
-      targetMessage.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-
-      targetMessage.classList.add("reply-highlight");
-
-      setTimeout(() => {
-        targetMessage.classList.remove("reply-highlight");
-      }, 2000);
-    }
+    scrollToMessage(m.replyTo._id);
   };
 
   return (

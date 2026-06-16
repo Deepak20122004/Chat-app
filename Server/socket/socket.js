@@ -37,10 +37,11 @@ const createCallMessage = async (io, socket, { roomId, conversationId, userId, c
   if (roomId) {
     roomDoc = await Room.findOne({
       _id: roomId,
-      members: { $all: [socket.data.user._id, userId] },
+      members: socket.data.user._id,
     });
     if (!roomDoc) return;
   } else {
+    if (!userId) return;
     conversationDoc = await Conversation.findOne({
       _id: conversationId,
       participants: { $all: [socket.data.user._id, userId] },
@@ -374,14 +375,16 @@ const socketHandler = (io) => {
     });
 
     socket.on("end-call", async ({ userId, callType, status = "ended", roomId, conversationId } = {}) => {
-      if (!userId) return;
-      io.to(`user:${userId}`).emit("call-ended", {
-        from: socket.data.user,
-        callType,
-        status,
-        roomId,
-        conversationId,
-      });
+      if (!userId && !roomId) return;
+      if (userId) {
+        io.to(`user:${userId}`).emit("call-ended", {
+          from: socket.data.user,
+          callType,
+          status,
+          roomId,
+          conversationId,
+        });
+      }
 
       try {
         await createCallMessage(io, socket, {

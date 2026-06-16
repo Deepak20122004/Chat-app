@@ -76,8 +76,8 @@ export default function Sidebar({ hideOnMobile = false }) {
 
   useEffect(() => {
     const refreshConversations = (message) => {
-      if (message?.conversation) fetchConversations();
-      if (message?.room) fetchRooms();
+      if (message?.conversation || message?.conversationId) fetchConversations();
+      if (message?.room || message?.roomId) fetchRooms();
     };
     const updatePresence = ({ userId, isOnline, lastSeen }) => {
       setConversations((current) =>
@@ -93,6 +93,7 @@ export default function Sidebar({ hideOnMobile = false }) {
     };
 
     socket.on("receive-message", refreshConversations);
+    socket.on("messages-read", refreshConversations);
     socket.on("presence-changed", updatePresence);
     const handlePrivateNotification = (message) => {
       fetchConversations();
@@ -144,6 +145,7 @@ export default function Sidebar({ hideOnMobile = false }) {
     socket.on("group-message-notification", handleGroupNotification);
     return () => {
       socket.off("receive-message", refreshConversations);
+      socket.off("messages-read", refreshConversations);
       socket.off("presence-changed", updatePresence);
       socket.off("private-message-notification", handlePrivateNotification);
       socket.off("group-message-notification", handleGroupNotification);
@@ -355,7 +357,7 @@ export default function Sidebar({ hideOnMobile = false }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/chat/${conversation._id}`)}
-                  className={`conversation-row flex w-full items-center gap-3 rounded-xl p-3 text-left ${
+                  className={`conversation-row flex w-full items-center gap-3 rounded-xl p-3 pr-14 text-left ${
                     location.pathname === `/chat/${conversation._id}`
                       ? "active"
                       : ""
@@ -390,7 +392,7 @@ export default function Sidebar({ hideOnMobile = false }) {
                   </div>
 
                   {conversation.unreadCount > 0 && (
-                    <span className="min-w-5 rounded-full bg-[#0066ff] px-1.5 py-0.5 text-center text-[10px] font-bold text-white">
+                    <span className="mr-3 min-w-5 rounded-full bg-[#0066ff] px-1.5 py-0.5 text-center text-[10px] font-bold text-white">
                       {conversation.unreadCount > 99
                         ? "99+"
                         : conversation.unreadCount}

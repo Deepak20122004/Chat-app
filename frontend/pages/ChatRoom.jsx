@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import Sidebar from "../src/components/Sidebar";
 import ChatHeader from "../src/components/ChatHeader";
 import ChatInput from "../src/components/ChatInput";
 import MessageBubble from "../src/components/MessageBubble";
+import scrollToMessage from "../src/utils/scrollToMessage";
 
 import axiosInstance from "../src/api/axios";
 import socket from "../src/socket";
 import { useAuth } from "../src/context/AuthContext";
 import toast from "react-hot-toast";
-import { FiX } from "react-icons/fi";
+import { FiStar, FiX } from "react-icons/fi";
 import { useCall } from "../src/context/CallContext";
 
 export default function ChatRoom() {
@@ -27,6 +28,20 @@ export default function ChatRoom() {
   const messagesEndRef = useRef(null);
   const navigate = useNavigate();
   const activeRoomRef = useRef(id);
+
+  const pinnedMessages = messages
+    .filter((message) => message.isPinned && !message.isDeleted)
+    .sort((a, b) => new Date(b.pinnedAt || b.createdAt) - new Date(a.pinnedAt || a.createdAt));
+
+  const markCurrentRoomRead = useCallback(async () => {
+    if (!id || !currentUser) return;
+
+    try {
+      await axiosInstance.post("/messages/read", { roomId: id });
+    } catch (error) {
+      console.log(error);
+    }
+  }, [id, currentUser]);
 
   useEffect(() => {
     if (!id || !currentUser) return;
@@ -55,11 +70,36 @@ export default function ChatRoom() {
   }, [id, currentUser]);
 
   useEffect(() => {
-    const handleReceiveMessage = (msg) => {
-      const messageRoomId = (msg?.room?._id || msg?.room || "").toString();
-      if (messageRoomId !== activeRoomRef.current?.toString()) return;
+    const isCurrentRoomMessage = (message) =>
+      (message.room?._id || message.room)?.toString() ===
+      activeRoomRef.current?.toString();
 
-      setMessages((prev) => [...prev, msg]);
+    const handleReceiveMessage = (msg) => {
+      if (!isCurrentRoomMessage(msg)) return;
+
+      setMessages((prev) =>
+        prev.some((message) => message._id?.toString() === msg._id?.toString())
+          ? prev.map((message) =>
+              message._id?.toString() === msg._id?.toString() ? msg : message,
+            )
+          : [...prev, msg],
+      );
+      const senderId = msg.sender?._id || msg.sender;
+      if (senderId?.toString() !== currentUser?._id?.toString()) {
+        markCurrentRoomRead();
+      }
+    };
+
+    const handleMessageUpdated = (updatedMessage) => {
+      if (!isCurrentRoomMessage(updatedMessage)) return;
+
+      setMessages((prev) =>
+        prev.map((message) =>
+          message._id?.toString() === updatedMessage._id?.toString()
+            ? updatedMessage
+            : message,
+        ),
+      );
     };
 
     const handleSystemMessage = (msg) => {
@@ -79,29 +119,74 @@ export default function ChatRoom() {
         navigate("/dashboard");
       }
     };
+
+    const handleMessagesRead = ({ roomId, userId, readAt }) => {
+      if (roomId?.toString() !== activeRoomRef.current?.toString()) return;
+
+      setMessages((prev) =>
+        prev.map((message) => {
+          const senderId = message.sender?._id || message.sender;
+          const alreadyRead = message.readBy?.some(
+            (entry) => (entry.user?._id || entry.user)?.toString() === userId?.toString(),
+          );
+
+          if (senderId?.toString() === userId?.toString() || alreadyRead) {
+            return message;
+          }
+
+          return {
+            ...message,
+            readBy: [...(message.readBy || []), { user: userId, readAt }],
+          };
+        }),
+      );
+    };
  
     const handleMessageDeleted = (payload) => {
       if (payload?.roomId?.toString() !== activeRoomRef.current?.toString()) return;
 
       setMessages((prev) =>
-        prev.filter((message) => message._id?.toString() !== payload.messageId?.toString()),
+        payload.mode === "me"
+          ? prev.filter((message) => message._id?.toString() !== payload.messageId?.toString())
+          : prev.map((message) =>
+              message._id?.toString() === payload.messageId?.toString()
+                ? {
+                    ...message,
+                    text: "",
+                    attachments: [],
+                    replyTo: null,
+                    isDeleted: true,
+                    editedAt: null,
+                  }
+                : message,
+            ),
       );
     };
 
     socket.on("receive-message", handleReceiveMessage);
+    socket.on("message-edited", handleMessageUpdated);
+    socket.on("message-updated", handleMessageUpdated);
     socket.on("system-message", handleSystemMessage);
     socket.on("room-members", handleRoomMembers);
     socket.on("room-deleted", handleRoomDeleted);
+    socket.on("messages-read", handleMessagesRead);
     socket.on("message-deleted", handleMessageDeleted);
 
     return () => {
       socket.off("receive-message", handleReceiveMessage);
+      socket.off("message-edited", handleMessageUpdated);
+      socket.off("message-updated", handleMessageUpdated);
       socket.off("system-message", handleSystemMessage);
       socket.off("room-members", handleRoomMembers);
       socket.off("room-deleted", handleRoomDeleted);
+      socket.off("messages-read", handleMessagesRead);
       socket.off("message-deleted", handleMessageDeleted);
     };
-  }, [navigate]);
+  }, [navigate, currentUser, markCurrentRoomRead]);
+
+  useEffect(() => {
+    markCurrentRoomRead();
+  }, [markCurrentRoomRead, messages.length]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -131,19 +216,70 @@ export default function ChatRoom() {
     }
   };
 
-  const handleDeleteMessage = async (messageId) => {
-    const ok = window.confirm("Delete this message for everyone?");
-    if (!ok) return;
+  const replaceMessage = (messageId, updatedMessage) => {
+    setMessages((prev) =>
+      prev.map((message) =>
+        message._id?.toString() === messageId?.toString()
+          ? updatedMessage
+          : message,
+      ),
+    );
+  };
 
+  const handleDeleteMessage = async (messageId, mode) => {
     try {
-      await axiosInstance.delete(`/messages/${messageId}`);
+      await axiosInstance.delete(`/messages/${messageId}`, {
+        data: { mode },
+      });
       setMessages((prev) =>
-        prev.filter((message) => message._id?.toString() !== messageId?.toString()),
+        mode === "me"
+          ? prev.filter((message) => message._id?.toString() !== messageId?.toString())
+          : prev.map((message) =>
+              message._id?.toString() === messageId?.toString()
+                ? {
+                    ...message,
+                    text: "",
+                    attachments: [],
+                    replyTo: null,
+                    isDeleted: true,
+                    editedAt: null,
+                  }
+                : message,
+            ),
       );
-      toast.success("Message deleted for everyone");
+      toast.success(`Message deleted for ${mode === "me" ? "you" : "everyone"}`);
     } catch (error) {
       console.log(error);
       toast.error(error.response?.data?.message || "Failed to delete message");
+    }
+  };
+
+  const handleEditMessage = async (messageId, text) => {
+    try {
+      const response = await axiosInstance.put(`/messages/${messageId}`, { text });
+      if (response.data.message) replaceMessage(messageId, response.data.message);
+      toast.success("Message updated");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to edit message");
+    }
+  };
+
+  const handleReactMessage = async (messageId, emoji) => {
+    try {
+      const response = await axiosInstance.post(`/messages/${messageId}/react`, { emoji });
+      if (response.data.message) replaceMessage(messageId, response.data.message);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to add reaction");
+    }
+  };
+
+  const handlePinMessage = async (messageId) => {
+    try {
+      const response = await axiosInstance.post(`/messages/${messageId}/pin`);
+      if (response.data.message) replaceMessage(messageId, response.data.message);
+      toast.success(response.data.message?.isPinned ? "Message pinned" : "Message unpinned");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to pin message");
     }
   };
 
@@ -294,6 +430,27 @@ export default function ChatRoom() {
           </div>
         )}
 
+        {pinnedMessages.length > 0 && (
+          <div className="border-b px-4 py-2 sm:px-6">
+            <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto">
+              {pinnedMessages.map((message) => (
+                <button
+                  key={message._id}
+                  type="button"
+                  onClick={() => scrollToMessage(message._id)}
+                  className="theme-soft inline-flex max-w-xs shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/10"
+                  title="Go to pinned message"
+                >
+                  <FiStar className="shrink-0 text-amber-400" />
+                  <span className="truncate">
+                    {message.text || message.attachments?.[0]?.filename || "Pinned message"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
           {messages.map((m) => (
@@ -302,6 +459,9 @@ export default function ChatRoom() {
               m={m}
               currentUserId={currentUser?._id}
               onDelete={handleDeleteMessage}
+              onEdit={handleEditMessage}
+              onReact={handleReactMessage}
+              onPin={handlePinMessage}
             />
           ))}
 

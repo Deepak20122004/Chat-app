@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../src/context/AuthContext";
 import socket from "../src/socket";
@@ -9,11 +9,13 @@ import Sidebar from "../src/components/Sidebar";
 import ChatInput from "../src/components/ChatInput";
 import MessageBubble from "../src/components/MessageBubble";
 import ForwardModal from "../src/components/ForwardModal";
+import scrollToMessage from "../src/utils/scrollToMessage";
 import {
   FiAlertCircle,
   FiMenu,
   FiPhone,
   FiRefreshCw,
+  FiStar,
   FiVideo,
 } from "react-icons/fi";
 import { useCall } from "../src/context/CallContext";
@@ -33,6 +35,20 @@ export default function PrivateChat() {
   const [replyTo, setReplyTo] = useState(null);
   const [forwardMessage, setForwardMessage] = useState(null);
   const messagesEndRef = useRef(null);
+
+  const pinnedMessages = messages
+    .filter((message) => message.isPinned && !message.isDeleted)
+    .sort((a, b) => new Date(b.pinnedAt || b.createdAt) - new Date(a.pinnedAt || a.createdAt));
+
+  const markCurrentConversationRead = useCallback(async () => {
+    if (!conversationId) return;
+
+    try {
+      await axiosInstance.post("/messages/read", { conversationId });
+    } catch (error) {
+      console.log(error);
+    }
+  }, [conversationId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -81,17 +97,81 @@ export default function PrivateChat() {
   }, [conversationId, user, navigate]);
 
   useEffect(() => {
+    markCurrentConversationRead();
+  }, [markCurrentConversationRead, messages.length]);
+
+  useEffect(() => {
+    const isCurrentConversationMessage = (message) =>
+      (message.conversation?._id || message.conversation)?.toString() ===
+      conversationId?.toString();
+
+    const replaceMessage = (updatedMessage) => {
+      if (!isCurrentConversationMessage(updatedMessage)) return;
+
+      setMessages((prev) =>
+        prev.map((message) =>
+          message._id?.toString() === updatedMessage._id?.toString()
+            ? updatedMessage
+            : message,
+        ),
+      );
+    };
+
     const handleReceiveMessage = (message) => {
-      if (
-        message.conversation?._id === conversationId ||
-        message.conversation === conversationId
-      ) {
+      if (isCurrentConversationMessage(message)) {
         setMessages((prev) =>
           prev.some((current) => current._id === message._id)
             ? prev
             : [...prev, message],
         );
+        const senderId = message.sender?._id || message.sender;
+        if (senderId?.toString() !== user?.user?._id?.toString()) {
+          markCurrentConversationRead();
+        }
       }
+    };
+
+    const handleMessagesRead = ({ conversationId: convId, userId, readAt }) => {
+      if (convId?.toString() !== conversationId?.toString()) return;
+
+      setMessages((prev) =>
+        prev.map((message) => {
+          const senderId = message.sender?._id || message.sender;
+          const alreadyRead = message.readBy?.some(
+            (entry) => (entry.user?._id || entry.user)?.toString() === userId?.toString(),
+          );
+
+          if (senderId?.toString() === userId?.toString() || alreadyRead) {
+            return message;
+          }
+
+          return {
+            ...message,
+            readBy: [...(message.readBy || []), { user: userId, readAt }],
+          };
+        }),
+      );
+    };
+
+    const handleMessageDeleted = ({ messageId, conversationId: convId, mode }) => {
+      if (convId?.toString() !== conversationId?.toString()) return;
+
+      setMessages((prev) =>
+        mode === "me"
+          ? prev.filter((message) => message._id?.toString() !== messageId?.toString())
+          : prev.map((message) =>
+              message._id?.toString() === messageId?.toString()
+                ? {
+                    ...message,
+                    text: "",
+                    attachments: [],
+                    replyTo: null,
+                    isDeleted: true,
+                    editedAt: null,
+                  }
+                : message,
+            ),
+      );
     };
 
     const handleTypingChanged = ({
@@ -113,13 +193,21 @@ export default function PrivateChat() {
     };
 
     socket.on("receive-message", handleReceiveMessage);
+    socket.on("message-edited", replaceMessage);
+    socket.on("message-updated", replaceMessage);
+    socket.on("message-deleted", handleMessageDeleted);
+    socket.on("messages-read", handleMessagesRead);
     socket.on("typing-changed", handleTypingChanged);
 
     return () => {
       socket.off("receive-message", handleReceiveMessage);
+      socket.off("message-edited", replaceMessage);
+      socket.off("message-updated", replaceMessage);
+      socket.off("message-deleted", handleMessageDeleted);
+      socket.off("messages-read", handleMessagesRead);
       socket.off("typing-changed", handleTypingChanged);
     };
-  }, [conversationId]);
+  }, [conversationId, user, markCurrentConversationRead]);
 
   const sendMessage = (data) => {
     socket.emit("send-message", { conversationId, ...data }, (response) => {
@@ -297,6 +385,26 @@ export default function PrivateChat() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {pinnedMessages.length > 0 && (
+            <div className="border-b px-3 py-2 sm:px-6">
+              <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto">
+                {pinnedMessages.map((message) => (
+                  <button
+                    key={message._id}
+                    type="button"
+                    onClick={() => scrollToMessage(message._id)}
+                    className="theme-soft inline-flex max-w-xs shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/10"
+                    title="Go to pinned message"
+                  >
+                    <FiStar className="shrink-0 text-amber-400" />
+                    <span className="truncate">
+                      {message.text || message.attachments?.[0]?.filename || "Pinned message"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6">
             {messages.length === 0 ? (
               <div className="flex h-full items-center justify-center py-20">
@@ -320,6 +428,22 @@ export default function PrivateChat() {
                         await axiosInstance.delete(`/messages/${messageId}`, {
                           data: { mode },
                         });
+                        setMessages((prev) =>
+                          mode === "me"
+                            ? prev.filter((message) => message._id?.toString() !== messageId?.toString())
+                            : prev.map((message) =>
+                                message._id?.toString() === messageId?.toString()
+                                  ? {
+                                      ...message,
+                                      text: "",
+                                      attachments: [],
+                                      replyTo: null,
+                                      isDeleted: true,
+                                      editedAt: null,
+                                    }
+                                  : message,
+                              ),
+                        );
                         toast.success(
                           `Message deleted for ${mode === "me" ? "you" : "everyone"}`,
                         );
@@ -329,9 +453,18 @@ export default function PrivateChat() {
                     }}
                     onEdit={async (messageId, text) => {
                       try {
-                        await axiosInstance.put(`/messages/${messageId}`, {
+                        const response = await axiosInstance.put(`/messages/${messageId}`, {
                           text,
                         });
+                        if (response.data.message) {
+                          setMessages((prev) =>
+                            prev.map((message) =>
+                              message._id?.toString() === messageId?.toString()
+                                ? response.data.message
+                                : message,
+                            ),
+                          );
+                        }
                         toast.success("Message updated");
                       } catch {
                         toast.error("Failed to edit message");
@@ -339,17 +472,35 @@ export default function PrivateChat() {
                     }}
                     onReact={async (messageId, emoji) => {
                       try {
-                        await axiosInstance.post(
+                        const response = await axiosInstance.post(
                           `/messages/${messageId}/react`,
                           { emoji },
                         );
+                        if (response.data.message) {
+                          setMessages((prev) =>
+                            prev.map((message) =>
+                              message._id?.toString() === messageId?.toString()
+                                ? response.data.message
+                                : message,
+                            ),
+                          );
+                        }
                       } catch {
                         toast.error("Failed to add reaction");
                       }
                     }}
                     onPin={async (messageId) => {
                       try {
-                        await axiosInstance.post(`/messages/${messageId}/pin`);
+                        const response = await axiosInstance.post(`/messages/${messageId}/pin`);
+                        if (response.data.message) {
+                          setMessages((prev) =>
+                            prev.map((message) =>
+                              message._id?.toString() === messageId?.toString()
+                                ? response.data.message
+                                : message,
+                            ),
+                          );
+                        }
                         toast.success("Message pinned");
                       } catch {
                         toast.error("Failed to pin message");
