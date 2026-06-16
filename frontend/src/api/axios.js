@@ -1,8 +1,9 @@
 import axios from "axios";
 import { getStoredUser } from "../utils/authStorage";
+import { API_URL } from "../config/backend";
 
 const axiosInstance = axios.create({
-  baseURL: "http://localhost:5001/api",
+  baseURL: API_URL,
   withCredentials: true,
 });
 

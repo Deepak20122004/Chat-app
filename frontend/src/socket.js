@@ -1,6 +1,7 @@
 import { io } from "socket.io-client";
+import { BACKEND_URL } from "./config/backend";
 
-const socket = io("http://localhost:5001", {
+const socket = io(BACKEND_URL, {
 	withCredentials: true,
 	autoConnect: false,
 });
