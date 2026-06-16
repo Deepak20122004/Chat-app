@@ -66,6 +66,13 @@ const createCallMessage = async (io, socket, { roomId, conversationId, userId, c
 
   await message.populate(messagePopulate);
   io.to(targetId).emit("receive-message", message);
+  if (roomDoc) {
+    roomDoc.members.forEach((memberId) => {
+      if (memberId.toString() !== socket.data.user._id) {
+        io.to(`user:${memberId}`).emit("group-message-notification", message);
+      }
+    });
+  }
 };
 
 const getMembers = (roomId) => {
@@ -152,6 +159,43 @@ const leaveGroupCall = (io, socket, callId, notify = true) => {
 
   if (session.participants.size === 0) {
     activeGroupCalls.delete(callId);
+  }
+};
+
+const endGroupCall = async (io, socket, { callId, status = "ended" } = {}) => {
+  const session = getGroupCall(callId);
+  if (!session) return;
+
+  activeGroupCalls.delete(callId);
+  io.to(`call:${callId}`).emit("group-call-ended", {
+    callId,
+    roomId: session.roomId,
+    callType: session.callType,
+    status,
+    from: socket.data.user,
+  });
+
+  try {
+    const room = await Room.findById(session.roomId).select("members");
+    room?.members?.forEach((memberId) => {
+      if (memberId.toString() !== socket.data.user._id) {
+        io.to(`user:${memberId}`).emit("group-call-ended", {
+          callId,
+          roomId: session.roomId,
+          callType: session.callType,
+          status,
+          from: socket.data.user,
+        });
+      }
+    });
+
+    await createCallMessage(io, socket, {
+      roomId: session.roomId,
+      callType: session.callType,
+      status,
+    });
+  } catch (error) {
+    console.log("group call end error", error.message);
   }
 };
 
@@ -502,6 +546,11 @@ const socketHandler = (io) => {
     socket.on("group-call-leave", ({ callId } = {}) => {
       if (!callId) return;
       leaveGroupCall(io, socket, callId);
+    });
+
+    socket.on("group-call-end", async ({ callId, status = "ended" } = {}) => {
+      if (!callId) return;
+      await endGroupCall(io, socket, { callId, status });
     });
 
     socket.on("disconnect", async () => {

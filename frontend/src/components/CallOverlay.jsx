@@ -103,10 +103,22 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
   const cleanup = (notify = false, status = "ended") => {
     const activeCall = callRef.current;
     const groupCall = activeGroupRef.current;
-    const finalStatus = status === "ended" && activeCall?.status !== "connected" ? "missed" : status;
+    const hasGroupParticipants = groupPeersRef.current.size > 0;
+    const finalStatus =
+      status === "ended" &&
+      ((groupCall && !hasGroupParticipants) || (!groupCall && activeCall?.status !== "connected"))
+        ? "missed"
+        : status;
 
     if (groupCall?.callId) {
-      socket.emit("group-call-leave", { callId: groupCall.callId });
+      if (notify && status !== "declined") {
+        socket.emit("group-call-end", {
+          callId: groupCall.callId,
+          status: finalStatus,
+        });
+      } else {
+        socket.emit("group-call-leave", { callId: groupCall.callId });
+      }
     } else if (notify && remoteUserRef.current?._id) {
       socket.emit("end-call", {
         userId: remoteUserRef.current._id,
@@ -399,6 +411,11 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
       closePeer(userId);
     };
 
+    const onGroupEnded = ({ callId }) => {
+      if (activeGroupRef.current?.callId !== callId) return;
+      cleanup(false);
+    };
+
     const onEnded = () => cleanup(false);
 
     socket.on("incoming-call", onIncoming);
@@ -412,6 +429,7 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
     socket.on("group-call-answer", onGroupAnswer);
     socket.on("group-call-ice-candidate", onGroupCandidate);
     socket.on("group-call-user-left", onGroupUserLeft);
+    socket.on("group-call-ended", onGroupEnded);
 
     return () => {
       socket.off("incoming-call", onIncoming);
@@ -425,6 +443,7 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
       socket.off("group-call-answer", onGroupAnswer);
       socket.off("group-call-ice-candidate", onGroupCandidate);
       socket.off("group-call-user-left", onGroupUserLeft);
+      socket.off("group-call-ended", onGroupEnded);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
