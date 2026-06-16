@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --app-bg: #f7f9fb;
+  --panel: #ffffff;
+  --panel-soft: #f2f4f6;
+  --chat-bg: #f7f9fb;
+  --text: #191c1e;
+  --muted: #727687;
+  --border: #e0e3e5;
+  --received: #f1f5f9;
+  --received-text: #191c1e;
+  --primary: #0066ff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #0b1018;
+  --panel: #121923;
+  --panel-soft: #1b2532;
+  --chat-bg: #0f1620;
+  --text: #eff1f3;
+  --muted: #a8b0bd;
+  --border: #293544;
+  --received: #1b2532;
+  --received-text: #eff1f3;
+  --primary: #4d8dff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--text);
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+.theme-app {
+  background: var(--app-bg);
+  color: var(--text);
+}
+
+.theme-dashboard {
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 10%, transparent), transparent 28rem),
+    var(--app-bg);
+  color: var(--text);
+}
+
+.theme-panel,
+.theme-sidebar {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.theme-chat {
+  background: var(--chat-bg);
+}
+
+.theme-header,
+.theme-input {
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.theme-soft {
+  background: var(--panel-soft);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.theme-field {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.theme-muted {
+  color: var(--muted);
+}
+
+.message-received {
+  background: var(--received);
+  color: var(--received-text);
+  border: 1px solid var(--border);
+}
+
+.font-heading {
+  font-family: "Hanken Grotesk", Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark,
+.primary-button {
+  background: var(--primary);
+  box-shadow: 0 8px 18px -10px rgba(0, 102, 255, 0.8);
+}
+
+.primary-button:hover {
+  filter: brightness(0.94);
+}
+
+.secondary-button,
+.profile-button {
+  background: var(--panel-soft);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.auth-page {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 14%, transparent), transparent 42%),
+    var(--app-bg);
+  color: var(--text);
+}
+
+.auth-card {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 55px -36px rgba(15, 23, 42, 0.5);
+}
+
+.auth-input {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.auth-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.search-field {
+  background: var(--panel-soft);
+  color: var(--text);
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 2px rgba(25, 28, 30, 0.04);
+}
+
+.search-field:focus {
+  border-color: #b3c5ff;
+  box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1);
+}
+
+.conversation-row {
+  color: var(--text);
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
+
+.conversation-row:hover {
+  background: var(--panel-soft);
+}
+
+.conversation-row.active {
+  background: #dae1ff;
+  color: #001849;
+}
+
+:root[data-theme="dark"] .conversation-row.active {
+  background: #17386f;
+  color: #f8faff;
+}
+
+.avatar-shell {
+  background: var(--panel-soft);
+  color: var(--text);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.status-dot {
+  box-shadow: 0 0 0 3px var(--panel);
+}
+
+.status-dot.online {
+  background: #00d2fd;
+}
+
+.status-dot.offline {
+  background: #a3a8b4;
+}
+
+.theme-popover {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: 0 10px 25px -8px rgba(0, 0, 0, 0.18);
+}
+
+.menu-row:hover {
+  background: var(--panel-soft);
+}
+
+.modal-backdrop {
+  background: rgba(25, 28, 30, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+.composer-wrap {
+  background: linear-gradient(to top, var(--chat-bg) 68%, transparent);
+}
+
+.floating-composer {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px -18px rgba(25, 28, 30, 0.45);
+  backdrop-filter: blur(16px);
+}
+
+.call-tile {
+  aspect-ratio: 16 / 10;
+  min-height: 11rem;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 34%, transparent);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+:root[data-theme="light"] .theme-sidebar .text-white,
+:root[data-theme="light"] .theme-header .text-white {
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .theme-sidebar .text-slate-100,
+:root[data-theme="light"] .theme-sidebar .text-slate-200,
+:root[data-theme="light"] .theme-sidebar .text-slate-300,
+:root[data-theme="light"] .theme-header .text-slate-100,
+:root[data-theme="light"] .theme-header .text-slate-300 {
+  color: #334155 !important;
+}
+
+@media (max-width: 767px) {
+  .theme-sidebar {
+    width: 100%;
+  }
+}
+
+.reply-highlight {
+  animation: replyFlash 2s ease;
+}
+
+@keyframes replyFlash {
+  0% {
+    transform: scale(1);
+    background: rgba(59, 130, 246, 0.35);
+  }
+
+  30% {
+    transform: scale(1.02);
+    background: rgba(59, 130, 246, 0.55);
+  }
+
+  100% {
+    transform: scale(1);
+    background: transparent;
+  }
+}
