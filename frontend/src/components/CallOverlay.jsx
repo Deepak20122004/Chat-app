@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { FiMic, FiMicOff, FiPhoneOff, FiVideo, FiVideoOff, FiUsers } from "react-icons/fi";
+import {
+  FiMic,
+  FiMicOff,
+  FiPhoneOff,
+  FiVideo,
+  FiVideoOff,
+  FiUsers,
+} from "react-icons/fi";
 import toast from "react-hot-toast";
 import socket from "../socket";
 import { useAuth } from "../context/AuthContext";
@@ -8,7 +15,13 @@ const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
 const makeCallId = (roomId, userId) => `${roomId}-${userId}-${Date.now()}`;
 
-function VideoTile({ stream, name, muted = false, local = false, video = true }) {
+function VideoTile({
+  stream,
+  name,
+  muted = false,
+  local = false,
+  video = true,
+}) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
 
@@ -42,7 +55,14 @@ function VideoTile({ stream, name, muted = false, local = false, video = true })
   );
 }
 
-export default function CallOverlay({ mode, targetUser, room, startType, callContext = {}, onClose }) {
+export default function CallOverlay({
+  mode,
+  targetUser,
+  room,
+  startType,
+  callContext = {},
+  onClose,
+}) {
   const { user } = useAuth();
   const [call, setCall] = useState(null);
   const [incoming, setIncoming] = useState(null);
@@ -97,7 +117,9 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
       delete next[userId];
       return next;
     });
-    setParticipants((current) => current.filter((participant) => participant._id !== userId));
+    setParticipants((current) =>
+      current.filter((participant) => participant._id !== userId),
+    );
   };
 
   const cleanup = (notify = false, status = "ended") => {
@@ -106,7 +128,8 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
     const hasGroupParticipants = groupPeersRef.current.size > 0;
     const finalStatus =
       status === "ended" &&
-      ((groupCall && !hasGroupParticipants) || (!groupCall && activeCall?.status !== "connected"))
+      ((groupCall && !hasGroupParticipants) ||
+        (!groupCall && activeCall?.status !== "connected"))
         ? "missed"
         : status;
 
@@ -178,13 +201,26 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
     setRemoteUser(nextRemoteUser);
 
     const peer = new RTCPeerConnection(rtcConfig);
+    peer.onconnectionstatechange = () => {
+      console.log("Connection State:", peer.connectionState);
+    };
+
+    peer.oniceconnectionstatechange = () => {
+      console.log("ICE State:", peer.iceConnectionState);
+    };
     peer.onicecandidate = (event) => {
-      if (event.candidate) socket.emit("ice-candidate", { userId: nextRemoteUser._id, candidate: event.candidate });
+      if (event.candidate)
+        socket.emit("ice-candidate", {
+          userId: nextRemoteUser._id,
+          candidate: event.candidate,
+        });
     };
     peer.ontrack = (event) => {
       remoteStreamRef.current = event.streams[0];
-      if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStreamRef.current;
-      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      if (remoteAudioRef.current)
+        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      if (remoteVideoRef.current)
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
     };
     directPeerRef.current = peer;
     return peer;
@@ -232,7 +268,12 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
     if (existing) return existing;
 
     addParticipant(participant);
-    const stream = await getMedia(activeGroupRef.current?.callType || startType || incoming?.callType || "voice");
+    const stream = await getMedia(
+      activeGroupRef.current?.callType ||
+        startType ||
+        incoming?.callType ||
+        "voice",
+    );
     const peer = new RTCPeerConnection(rtcConfig);
     addLocalTracks(peer, stream);
 
@@ -293,11 +334,30 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
 
         if (mode === "group" && room?._id) {
           const callId = makeCallId(room._id, user?.user?._id || socket.id);
-          activeGroupRef.current = { callId, roomId: room._id, callType: startType, roomName: room.roomName };
-          setCall({ type: startType, status: "calling", mode: "group", roomName: room.roomName });
+          activeGroupRef.current = {
+            callId,
+            roomId: room._id,
+            callType: startType,
+            roomName: room.roomName,
+          };
+          setCall({
+            type: startType,
+            status: "calling",
+            mode: "group",
+            roomName: room.roomName,
+          });
           await getMedia(startType);
-          socket.emit("group-call-start", { roomId: room._id, callId, callType: startType });
-          setCall({ type: startType, status: "connected", mode: "group", roomName: room.roomName });
+          socket.emit("group-call-start", {
+            roomId: room._id,
+            callId,
+            callType: startType,
+          });
+          setCall({
+            type: startType,
+            status: "connected",
+            mode: "group",
+            roomName: room.roomName,
+          });
           return;
         }
 
@@ -355,17 +415,32 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
     };
 
     const onAnswered = async ({ answer }) => {
-      if (!directPeerRef.current || directPeerRef.current.signalingState === "closed") return;
-      await directPeerRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+      if (
+        !directPeerRef.current ||
+        directPeerRef.current.signalingState === "closed"
+      )
+        return;
+      await directPeerRef.current.setRemoteDescription(
+        new RTCSessionDescription(answer),
+      );
       await flushDirectCandidates();
-      setCall((current) => current ? { ...current, status: "connected" } : current);
+      setCall((current) =>
+        current ? { ...current, status: "connected" } : current,
+      );
     };
 
     const onCandidate = async ({ candidate }) => {
-      try { await addDirectCandidate(candidate); } catch { /* peer may not be ready */ }
+      try {
+        await addDirectCandidate(candidate);
+      } catch {
+        /* peer may not be ready */
+      }
     };
 
-    const onExistingParticipants = async ({ callId, participants: existingParticipants = [] }) => {
+    const onExistingParticipants = async ({
+      callId,
+      participants: existingParticipants = [],
+    }) => {
       if (activeGroupRef.current?.callId !== callId) return;
       existingParticipants.forEach(addParticipant);
     };
@@ -387,7 +462,11 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
         await flushGroupCandidates(from._id);
         const answerDescription = await peer.createAnswer();
         await peer.setLocalDescription(answerDescription);
-        socket.emit("group-call-answer", { callId, toUserId: from._id, answer: answerDescription });
+        socket.emit("group-call-answer", {
+          callId,
+          toUserId: from._id,
+          answer: answerDescription,
+        });
       } catch {
         toast.error("Could not join participant stream");
       }
@@ -403,7 +482,11 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
 
     const onGroupCandidate = async ({ callId, from, candidate }) => {
       if (activeGroupRef.current?.callId !== callId || !from?._id) return;
-      try { await addGroupCandidate(from._id, candidate); } catch { /* peer may not be ready */ }
+      try {
+        await addGroupCandidate(from._id, candidate);
+      } catch {
+        /* peer may not be ready */
+      }
     };
 
     const onGroupUserLeft = ({ callId, userId }) => {
@@ -458,16 +541,26 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
           roomName: incoming.roomName,
         };
         await getMedia(incoming.callType);
-        setCall({ type: incoming.callType, status: "connected", mode: "group", roomName: incoming.roomName });
+        setCall({
+          type: incoming.callType,
+          status: "connected",
+          mode: "group",
+          roomName: incoming.roomName,
+        });
         setIncoming(null);
-        socket.emit("group-call-join", { roomId: incoming.roomId, callId: incoming.callId });
+        socket.emit("group-call-join", {
+          roomId: incoming.roomId,
+          callId: incoming.callId,
+        });
         return;
       }
 
       const peer = createDirectPeer(incoming.from);
       const stream = await getMedia(incoming.callType);
       addLocalTracks(peer, stream);
-      await peer.setRemoteDescription(new RTCSessionDescription(incoming.offer));
+      await peer.setRemoteDescription(
+        new RTCSessionDescription(incoming.offer),
+      );
       await flushDirectCandidates();
       const answerDescription = await peer.createAnswer();
       await peer.setLocalDescription(answerDescription);
@@ -479,7 +572,9 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
       setCall({ type: incoming.callType, status: "connected", mode: "direct" });
       setIncoming(null);
     } catch {
-      toast.error("Could not answer call. Please check camera/microphone permission.");
+      toast.error(
+        "Could not answer call. Please check camera/microphone permission.",
+      );
       cleanup();
     }
   };
@@ -496,16 +591,26 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
       <div className="w-full max-w-5xl text-center">
         <div className="mx-auto max-w-2xl">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-slate-200">
-            {isGroup ? <FiUsers /> : activeType === "video" ? <FiVideo /> : <FiMic />}
+            {isGroup ? (
+              <FiUsers />
+            ) : activeType === "video" ? (
+              <FiVideo />
+            ) : (
+              <FiMic />
+            )}
             {incoming ? "Incoming call" : call?.status}
           </div>
           <h2 className="font-heading text-2xl font-bold">
-            {isGroup ? (call?.roomName || incoming?.roomName || "Group call") : (activeUser?.name || "Call")}
+            {isGroup
+              ? call?.roomName || incoming?.roomName || "Group call"
+              : activeUser?.name || "Call"}
           </h2>
           <p className="mt-1 text-sm text-slate-300">
             {isGroup
               ? `${participants.length + 1} participant${participants.length ? "s" : ""}`
-              : activeType === "video" ? "Video call" : "Voice call"}
+              : activeType === "video"
+                ? "Video call"
+                : "Voice call"}
           </p>
         </div>
 
@@ -529,7 +634,12 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
           </div>
         ) : activeType === "video" ? (
           <div className="relative mx-auto mt-5 aspect-video max-w-3xl overflow-hidden rounded-xl bg-slate-900">
-            <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="h-full w-full object-cover"
+            />
             <video
               ref={localVideoRef}
               autoPlay
@@ -549,10 +659,16 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
         <div className="mt-7 flex justify-center gap-3">
           {incoming ? (
             <>
-              <button onClick={answer} className="rounded-full bg-emerald-500 px-6 py-3 font-semibold text-white hover:bg-emerald-400">
+              <button
+                onClick={answer}
+                className="rounded-full bg-emerald-500 px-6 py-3 font-semibold text-white hover:bg-emerald-400"
+              >
                 Answer
               </button>
-              <button onClick={() => cleanup(true, "declined")} className="rounded-full bg-red-600 px-6 py-3 font-semibold text-white hover:bg-red-500">
+              <button
+                onClick={() => cleanup(true, "declined")}
+                className="rounded-full bg-red-600 px-6 py-3 font-semibold text-white hover:bg-red-500"
+              >
                 Decline
               </button>
             </>
@@ -562,7 +678,9 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
                 onClick={() => {
                   const next = !muted;
                   setMuted(next);
-                  localStreamRef.current?.getAudioTracks().forEach((track) => { track.enabled = !next; });
+                  localStreamRef.current?.getAudioTracks().forEach((track) => {
+                    track.enabled = !next;
+                  });
                 }}
                 className="grid h-12 w-12 place-items-center rounded-full bg-white/15 text-xl hover:bg-white/25"
                 aria-label={muted ? "Unmute microphone" : "Mute microphone"}
@@ -574,7 +692,11 @@ export default function CallOverlay({ mode, targetUser, room, startType, callCon
                   onClick={() => {
                     const next = !cameraOff;
                     setCameraOff(next);
-                    localStreamRef.current?.getVideoTracks().forEach((track) => { track.enabled = !next; });
+                    localStreamRef.current
+                      ?.getVideoTracks()
+                      .forEach((track) => {
+                        track.enabled = !next;
+                      });
                   }}
                   className="grid h-12 w-12 place-items-center rounded-full bg-white/15 text-xl hover:bg-white/25"
                   aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}
