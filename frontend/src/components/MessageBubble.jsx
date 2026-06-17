@@ -291,7 +291,16 @@ export default function MessageBubble({
                 <FiMoreHorizontal size={14} />
               </button>
               {showActions && (
-                <div className="theme-popover absolute bottom-7 right-0 z-30 w-40 rounded-xl border p-1 shadow-xl">
+                <div
+                  className="fixed inset-0 z-[99]"
+                  onClick={() => setShowActions(false)}
+                />
+              )}
+              {showActions && (
+                <div
+                  className="theme-popover fixed bottom-24 right-4 z-[100] min-w-[180px] rounded-xl border p-1 shadow-xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {own && onEdit && (
                     <button
                       type="button"
