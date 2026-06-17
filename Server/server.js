@@ -22,7 +22,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: "https://chat-app-ex95.onrender.com",
+    origin: "http://localhost:5173",
     methods: ["GET", "POST"],
     credentials: true,
   },
@@ -42,7 +42,7 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use(
   cors({
-    origin: "https://chat-app-ex95.onrender.com",
+    origin: "http://localhost:5173  ",
     credentials: true,
   }),
 );
@@ -52,6 +52,11 @@ app.use("/api/rooms", roomRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/conversations", conversationRoutes);
 
+app.use(express.static(path.join(__dirname, "../Client/dist")));
+
+app.use((req, res) => {
+  res.sendFile(path.join(__dirname, "../Client/dist/index.html"));
+});
 const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, () => {
