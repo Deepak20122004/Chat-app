@@ -98,7 +98,7 @@ export default function MessageBubble({
                   ? "border-blue-200 bg-blue-950/20 hover:bg-blue-950/40"
                   : "theme-soft border-blue-500 hover:bg-white/10"
               }`}
-            > 
+            >
               <div className="font-semibold">
                 {m.replyTo.sender?.name || "User"}
               </div>
@@ -253,7 +253,7 @@ export default function MessageBubble({
               <FiCornerUpLeft size={13} />
             </button>
           )}
-          {own && !deleted && onEdit && (
+          {/* {own && !deleted && onEdit && (
             <button
               type="button"
               onClick={() => {
@@ -266,8 +266,9 @@ export default function MessageBubble({
             >
               <FiEdit2 size={13} />
             </button>
-          )}
-          {!deleted && onDelete && (
+          )} */}
+
+          {/* {!deleted && onDelete && (
             <button
               type="button"
               onClick={() => setShowDeleteOptions(true)}
@@ -277,7 +278,8 @@ export default function MessageBubble({
             >
               <FiTrash2 size={13} />
             </button>
-          )}
+          )} */}
+
           {!deleted && (onReact || onPin || onForward) && (
             <div className="relative">
               <button
@@ -290,6 +292,21 @@ export default function MessageBubble({
               </button>
               {showActions && (
                 <div className="theme-popover absolute bottom-7 right-0 z-30 w-40 rounded-xl border p-1 shadow-xl">
+                  {own && onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditText(m.text || "");
+                        setEditing(true);
+                        setShowActions(false);
+                      }}
+                      className="menu-row flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+                    >
+                      <FiEdit2 />
+                      Edit
+                    </button>
+                  )}
+
                   {onReact && (
                     <button
                       type="button"
@@ -324,6 +341,19 @@ export default function MessageBubble({
                       className="menu-row flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
                     >
                       <FiShare2 /> Forward
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteOptions(true);
+                        setShowActions(false);
+                      }}
+                      className="menu-row flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-500"
+                    >
+                      <FiTrash2 />
+                      Delete
                     </button>
                   )}
                 </div>
