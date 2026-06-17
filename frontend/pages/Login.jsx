@@ -25,23 +25,25 @@ export default function Login() {
         token: res.data.token,
       });
 
-        toast.success("Logged in");
+      toast.success("Logged in");
       navigate("/dashboard");
     } catch (error) {
       console.log(error);
-        toast.error(error.response?.data?.message || "Login failed");
+      toast.error(error.response?.data?.message || "Login failed");
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950">
-      <div className="w-[400px] bg-slate-900 p-8 rounded-2xl shadow-xl">
-        <h1 className="text-3xl font-bold text-center mb-6">Login</h1>
+    <div className="auth-page min-h-screen flex items-center justify-center px-4">
+      <div className="auth-card w-full max-w-md p-8 rounded-3xl">
+        <h1 className="text-3xl font-bold text-center mb-6 font-heading">
+          Login
+        </h1>
 
         <input
           type="email"
           placeholder="Email"
-          className="w-full p-3 rounded-lg bg-slate-800 mb-4"
+          className="auth-input w-full p-3 rounded-xl mb-4 outline-none"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -49,21 +51,19 @@ export default function Login() {
         <input
           type="password"
           placeholder="Password"
-          className="w-full p-3 rounded-lg bg-slate-800 mb-4"
+          className="auth-input w-full p-3 rounded-xl mb-4 outline-none"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
 
         <button
-          className="w-full bg-blue-600 hover:bg-blue-700 p-3 rounded-lg mb-3"
+          className="primary-button w-full p-3 rounded-xl text-white font-medium mb-3"
           onClick={handleLogin}
         >
           Login
         </button>
 
-     
-
-        <p className="text-center text-slate-400 mt-4 text-sm">
+        <p className="text-center theme-muted mt-4 text-sm">
           Don't have an account?{" "}
           <span
             className="text-blue-500 cursor-pointer hover:underline"

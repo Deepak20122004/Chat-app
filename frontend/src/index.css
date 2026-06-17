@@ -275,3 +275,12 @@ button {
     background: transparent;
   }
 }
+
+
+.auth-input::placeholder {
+  color: var(--muted);
+}
+
+.auth-card {
+  backdrop-filter: blur(10px);
+}
